@@ -18,7 +18,7 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v6
 
-      - name: Unzip project and locate Gradle root
+      - name: Unzip project if archived and locate Gradle root
         run: |
           for z in *.zip; do
             if [ -f "$z" ]; then
@@ -34,12 +34,12 @@ jobs:
           java-version: '17'
           distribution: 'temurin'
 
-      - name: Setup Gradle 8.11.1
+      - name: Setup Gradle 8.14.8
         uses: gradle/actions/setup-gradle@v6
         with:
-          gradle-version: '8.11.1'
+          gradle-version: 8.14.8
 
-      - name: Build, Lint & Test (full + play)
+      - name: Build Both Flavors (full + play), Lint, and Unit Tests
         working-directory: ${{ env.PROJECT_DIR }}
         run: |
           gradle assembleFullDebug lintFullDebug testFullDebugUnitTest
@@ -84,11 +84,11 @@ jobs:
           if [ -n "$KEYSTORE_B64" ] && [ -n "$KEY_ALIAS" ] && [ -n "$STORE_PWD" ] && [ -n "$KEY_PWD" ]; then
             echo "can_sign=true" >> "$GITHUB_OUTPUT"
           else
-            echo "::notice::Skipping release build — add FLASHSHARE_KEYSTORE_BASE64, FLASHSHARE_KEY_ALIAS, FLASHSHARE_STORE_PASSWORD, and FLASHSHARE_KEY_PASSWORD secrets."
+            echo "::notice::Skipping release build — configure FLASHSHARE_KEYSTORE_BASE64, FLASHSHARE_KEY_ALIAS, FLASHSHARE_STORE_PASSWORD, and FLASHSHARE_KEY_PASSWORD secrets to publish signed APKs."
             echo "can_sign=false" >> "$GITHUB_OUTPUT"
           fi
 
-      - name: Unzip project and locate Gradle root
+      - name: Unzip project if archived and locate Gradle root
         if: steps.check_secrets.outputs.can_sign == 'true'
         run: |
           for z in *.zip; do
@@ -106,13 +106,13 @@ jobs:
           java-version: '17'
           distribution: 'temurin'
 
-      - name: Setup Gradle 8.11.1
+      - name: Setup Gradle 8.14.8
         if: steps.check_secrets.outputs.can_sign == 'true'
         uses: gradle/actions/setup-gradle@v6
         with:
-          gradle-version: '8.11.1'
+          gradle-version: 8.14.8
 
-      - name: Decode Keystore & Build Signed Release APKs (full & play)
+      - name: Decode persistent Release Keystore & Build Signed Release APKs (full & play)
         if: steps.check_secrets.outputs.can_sign == 'true'
         working-directory: ${{ env.PROJECT_DIR }}
         env:
@@ -126,6 +126,7 @@ jobs:
           export FLASHSHARE_KEYSTORE_FILE="$KEYSTORE_PATH"
           gradle assembleFullRelease
           gradle assemblePlayRelease
+          gradle bundlePlayRelease
           rm -f "$KEYSTORE_PATH"
 
       - name: Verify 16 KB page-size alignment of Release APKs
@@ -148,3 +149,11 @@ jobs:
           path: |
             ${{ env.PROJECT_DIR }}/app/build/outputs/apk/full/release/*.apk
             ${{ env.PROJECT_DIR }}/app/build/outputs/apk/play/release/*.apk
+
+      - name: Upload Play Store Release Bundle (.aab)
+        if: steps.check_secrets.outputs.can_sign == 'true'
+        uses: actions/upload-artifact@v6
+        with:
+          name: FlashShare-play-release-aab
+          path: |
+            ${{ env.PROJECT_DIR }}/app/build/outputs/bundle/playRelease/*.aabኧ
