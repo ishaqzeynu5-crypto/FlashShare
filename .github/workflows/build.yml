@@ -156,4 +156,4 @@ jobs:
         with:
           name: FlashShare-play-release-aab
           path: |
-            ${{ env.PROJECT_DIR }}/app/build/outputs/bundle/playRelease/*.aabኧ
+            ${{ env.PROJECT_DIR }}/app/build/outputs/bundle/playRelease/*.aab
